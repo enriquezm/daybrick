@@ -32,6 +32,7 @@
     <div class="row">
       <button class="btn" id="export" type="button">Export backup</button>
       <button class="btn" id="import" type="button">Import backup</button>
+      <button class="btn btn-delete" id="delete-all" type="button">Delete all trackers</button>
       <input type="file" id="file" accept="application/json,.json" hidden>
     </div>
   </footer>
@@ -64,6 +65,17 @@
         <button class="btn btn-ink" type="submit" id="save"></button>
         <button class="btn" type="button" id="cancel">Cancel</button>
         <button class="btn btn-delete" type="button" id="delete">Delete tracker</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text"></p>
+      <div class="row">
+        <button class="btn" type="submit" autofocus>Cancel</button>
+        <button class="btn btn-delete" type="button" id="confirm-yes"></button>
       </div>
     </form>
   </dialog>

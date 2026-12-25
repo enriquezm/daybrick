@@ -280,6 +280,7 @@ function render() {
       el("button", { type: "button", class: "btn btn-ink", onclick: () => openForm() }, "New tracker")),
   ]));
   $("export").disabled = !trackers.length;
+  $("delete-all").disabled = !trackers.length;
   laidId = null;
   if (focused) document.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
@@ -347,9 +348,49 @@ $("new").addEventListener("click", () => openForm());
 $("cancel").addEventListener("click", () => $("dialog").close());
 $("delete").addEventListener("click", () => {
   const t = trackers.find((x) => x.id === editingId);
-  $("dialog").close();
-  if (!t) return;
-  withUndo(trackers.filter((x) => x.id !== t.id), `Deleted ${t.name}`);
+  if (!t) { $("dialog").close(); return; }
+  const done = doneCount(t);
+  confirmDelete({
+    title: `Delete ${t.name}?`,
+    text: done
+      ? `This removes the tracker and its ${plural(done, "completed day")}.`
+      : "This removes the tracker.",
+    button: "Delete tracker",
+    onYes: () => {
+      $("dialog").close();
+      withUndo(trackers.filter((x) => x.id !== t.id), `Deleted ${t.name}`);
+    },
+  });
+});
+
+/* ---------- confirming deletes ---------- */
+
+let onConfirm = null;
+
+// Opens on top of the edit form, so Cancel returns to it with nothing lost.
+function confirmDelete({ title, text, button, onYes }) {
+  $("confirm-title").textContent = title;
+  $("confirm-text").textContent = text;
+  $("confirm-yes").textContent = button;
+  onConfirm = onYes;
+  $("confirm").showModal();
+}
+
+$("confirm").addEventListener("close", () => { onConfirm = null; });
+$("confirm-yes").addEventListener("click", () => {
+  const run = onConfirm;
+  $("confirm").close();
+  run?.();
+});
+
+$("delete-all").addEventListener("click", () => {
+  const n = trackers.length;
+  confirmDelete({
+    title: n === 1 ? "Delete your only tracker?" : `Delete all ${n} trackers?`,
+    text: "This removes every tracker and all the days you've marked. Export a backup first if you might want them later.",
+    button: n === 1 ? "Delete tracker" : "Delete all trackers",
+    onYes: () => withUndo([], `Deleted ${plural(n, "tracker")}`),
+  });
 });
 
 /* ---------- undo, backup ---------- */
