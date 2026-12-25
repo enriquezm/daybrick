@@ -1,0 +1,14 @@
+{
+  "name": "Daybrick",
+  "short_name": "Daybrick",
+  "description": "Track anything daily. Every completed day lays a brick.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#BFD7FF",
+  "theme_color": "#BFD7FF",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
