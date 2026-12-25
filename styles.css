@@ -63,6 +63,8 @@ button:disabled { cursor: not-allowed; }
 .btn-delete { background: var(--red); }
 .row { display: flex; flex-wrap: wrap; gap: 14px; }
 
+.stack { display: grid; gap: 14px; }
+
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .brand { font-size: 1.25rem; font-weight: 800; }
 

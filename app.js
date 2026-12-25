@@ -1,6 +1,6 @@
 import {
   VERSION, COLORS, toKey, addDays, doneCount, isFinished, streak,
-  setEntry, nextStatus, monthCells, parseData,
+  setEntry, startOver, nextStatus, monthCells, parseData,
 } from "./logic.js";
 import { planHouse, towerBrick, TOWER } from "./build.js";
 
@@ -74,6 +74,9 @@ function update(id, fn) {
 function mark(t, day, status) {
   if (status === "done") laidId = t.id;
   update(t.id, (x) => setEntry(x, day, status));
+  if (!isFinished(t) && isFinished(trackers.find((x) => x.id === t.id))) {
+    setTimeout(() => askWhatsNext(t.id), 1200); // let the last brick land first
+  }
 }
 
 function svg(tag, props = {}, ...children) {
@@ -248,8 +251,12 @@ function card(t) {
       finished ? el("div", { class: "message" },
         el("p", {}, "House finished. You reached your goal."),
         el("button", {
+          type: "button", class: "btn", "data-focus": `${t.id}:restart`,
+          onclick: () => confirmRestart(t),
+        }, "Start over"),
+        el("button", {
           type: "button", class: "btn", "data-focus": `${t.id}:keep`,
-          onclick: () => update(t.id, (x) => ({ ...x, targetDays: null })),
+          onclick: () => keepGoing(t.id),
         }, "Keep going with a tower")) : null,
       action,
       el("button", {
@@ -308,6 +315,7 @@ function openForm(t) {
   $("dialog-title").textContent = t ? "Edit tracker" : "New tracker";
   $("save").textContent = t ? "Save changes" : "Create tracker";
   $("delete").hidden = !t;
+  $("restart").hidden = !t || !Object.keys(t.entries).length;
   f.name.value = t?.name ?? "";
   f.mode.value = t?.targetDays ? "goal" : "open";
   f.target.value = t?.targetDays ?? 30;
@@ -350,7 +358,7 @@ $("delete").addEventListener("click", () => {
   const t = trackers.find((x) => x.id === editingId);
   if (!t) { $("dialog").close(); return; }
   const done = doneCount(t);
-  confirmDelete({
+  confirmAction({
     title: `Delete ${t.name}?`,
     text: done
       ? `This removes the tracker and its ${plural(done, "completed day")}.`
@@ -363,12 +371,12 @@ $("delete").addEventListener("click", () => {
   });
 });
 
-/* ---------- confirming deletes ---------- */
+/* ---------- confirming ---------- */
 
 let onConfirm = null;
 
 // Opens on top of the edit form, so Cancel returns to it with nothing lost.
-function confirmDelete({ title, text, button, onYes }) {
+function confirmAction({ title, text, button, onYes }) {
   $("confirm-title").textContent = title;
   $("confirm-text").textContent = text;
   $("confirm-yes").textContent = button;
@@ -383,9 +391,52 @@ $("confirm-yes").addEventListener("click", () => {
   run?.();
 });
 
+/* ---------- starting over ---------- */
+
+function restart(id) {
+  openMonths.delete(id);
+  const t = trackers.find((x) => x.id === id);
+  if (!t) return;
+  const fresh = startOver(t, today);
+  withUndo(trackers.map((x) => (x.id === id ? fresh : x)),
+    fresh.startDate === today ? `Started over: ${t.name}` : `${t.name} starts over tomorrow`);
+}
+
+const keepGoing = (id) => update(id, (t) => ({ ...t, targetDays: null }));
+
+function confirmRestart(t, after = () => {}) {
+  const tomorrow = startOver(t, today).startDate > today;
+  confirmAction({
+    title: `Start ${t.name} over?`,
+    text: `This clears every day you've marked and starts again ${tomorrow ? "tomorrow" : "today"} with an empty lot.`,
+    button: "Start over",
+    onYes: () => { after(); restart(t.id); },
+  });
+}
+
+$("restart").addEventListener("click", () => {
+  const t = trackers.find((x) => x.id === editingId);
+  if (t) confirmRestart(t, () => $("dialog").close());
+});
+
+let finishedId = null;
+
+function askWhatsNext(id) {
+  const t = trackers.find((x) => x.id === id);
+  if (!t || !isFinished(t) || document.querySelector("dialog[open]")) return;
+  finishedId = id;
+  const tomorrow = startOver(t, today).startDate > today;
+  $("finished-text").textContent =
+    `${t.name}: ${plural(t.targetDays, "day")} done. Want to start over? That clears this house and begins a new one ${tomorrow ? "tomorrow" : "today"}.`;
+  $("finished").showModal();
+}
+
+$("finished-restart").addEventListener("click", () => { $("finished").close(); restart(finishedId); });
+$("finished-tower").addEventListener("click", () => { $("finished").close(); keepGoing(finishedId); });
+
 $("delete-all").addEventListener("click", () => {
   const n = trackers.length;
-  confirmDelete({
+  confirmAction({
     title: n === 1 ? "Delete your only tracker?" : `Delete all ${n} trackers?`,
     text: "This removes every tracker and all the days you've marked. Export a backup first if you might want them later.",
     button: n === 1 ? "Delete tracker" : "Delete all trackers",

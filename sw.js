@@ -1,6 +1,6 @@
 // Network first, so a new deploy shows up right away; the cache is for offline use.
 const PREFIX = "daybrick-";
-const CACHE = `${PREFIX}v3`;
+const CACHE = `${PREFIX}v4`;
 const FILES = ["./", "index.html", "styles.css", "app.js", "logic.js", "build.js", "manifest.webmanifest",
   "fonts/archivo.woff2", "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 

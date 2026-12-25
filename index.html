@@ -64,6 +64,7 @@
       <div class="row">
         <button class="btn btn-ink" type="submit" id="save"></button>
         <button class="btn" type="button" id="cancel">Cancel</button>
+        <button class="btn" type="button" id="restart">Start over</button>
         <button class="btn btn-delete" type="button" id="delete">Delete tracker</button>
       </div>
     </form>
@@ -76,6 +77,18 @@
       <div class="row">
         <button class="btn" type="submit" autofocus>Cancel</button>
         <button class="btn btn-delete" type="button" id="confirm-yes"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="finished" aria-labelledby="finished-title" aria-describedby="finished-text">
+    <form method="dialog">
+      <h2 id="finished-title">You finished the house</h2>
+      <p id="finished-text"></p>
+      <div class="stack">
+        <button class="btn btn-ink" type="button" id="finished-restart">Start over</button>
+        <button class="btn" type="button" id="finished-tower">Keep going with a tower</button>
+        <button class="btn" type="submit" autofocus>Leave it as is</button>
       </div>
     </form>
   </dialog>

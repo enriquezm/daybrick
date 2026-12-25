@@ -44,6 +44,13 @@ export function setEntry(t, day, status) {
   return { ...t, entries };
 }
 
+// Clears every marked day and begins again. If today already finished the goal,
+// the new round starts tomorrow so one day can't count twice.
+export function startOver(t, today) {
+  const startDate = isFinished(t) && t.entries[today] ? addDays(today, 1) : today;
+  return { ...t, startDate, entries: {} };
+}
+
 export const nextStatus = (s) =>
   s === undefined ? "done" : s === "done" ? "missed" : undefined;
 

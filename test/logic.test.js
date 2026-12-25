@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addDays, toKey, streak, isFinished, setEntry, monthCells, parseData, isDateKey } from "../logic.js";
+import { addDays, toKey, streak, isFinished, setEntry, startOver, monthCells, parseData, isDateKey } from "../logic.js";
 
 const make = (entries = {}, targetDays = null) =>
   ({ id: "a", name: "Read", color: "red", startDate: "2026-01-01", targetDays, entries });
@@ -25,6 +25,13 @@ test("a goal counts total completed days, not consecutive ones", () => {
   const t = make({ "2026-01-01": "done", "2026-01-02": "missed" }, 2);
   assert.equal(isFinished(t), false);
   assert.equal(isFinished(setEntry(t, "2026-01-03", "done")), true);
+});
+
+test("starting over clears days but never counts today twice", () => {
+  const t = make({ "2026-01-01": "done", "2026-01-02": "done" }, 2);
+  assert.deepEqual(startOver(t, "2026-01-02"), { ...t, startDate: "2026-01-03", entries: {} });
+  assert.equal(startOver(t, "2026-01-05").startDate, "2026-01-05");
+  assert.equal(startOver({ ...t, targetDays: 9 }, "2026-01-02").startDate, "2026-01-02");
 });
 
 test("month grid starts on the right weekday", () => {
