@@ -1,7 +1,7 @@
 // Network first, so a new deploy shows up right away; the cache is for offline use.
 const PREFIX = "daybrick-";
-const CACHE = `${PREFIX}v1`;
-const FILES = ["./", "index.html", "styles.css", "app.js", "logic.js", "manifest.webmanifest",
+const CACHE = `${PREFIX}v2`;
+const FILES = ["./", "index.html", "styles.css", "app.js", "logic.js", "build.js", "manifest.webmanifest",
   "fonts/archivo.woff2", "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {

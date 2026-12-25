@@ -38,11 +38,11 @@ button { cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
 
-[data-color="red"] { --brick: var(--red); }
-[data-color="yellow"] { --brick: var(--yellow); }
-[data-color="green"] { --brick: var(--green); }
-[data-color="blue"] { --brick: var(--blue); }
-[data-color="pink"] { --brick: var(--pink); }
+[data-color="red"] { --brick: var(--red); --roof: var(--blue); }
+[data-color="yellow"] { --brick: var(--yellow); --roof: var(--red); }
+[data-color="green"] { --brick: var(--green); --roof: var(--pink); }
+[data-color="blue"] { --brick: var(--blue); --roof: var(--yellow); }
+[data-color="pink"] { --brick: var(--pink); --roof: var(--green); }
 
 /* Buttons press into their own shadow. */
 .btn {
@@ -89,14 +89,24 @@ button:disabled { cursor: not-allowed; }
 .card-head h2 { min-width: 0; font-size: 1.375rem; font-weight: 800; line-height: 1.12; letter-spacing: -.015em; overflow-wrap: anywhere; }
 .card-body { display: grid; gap: 16px; padding: 18px 14px 12px; }
 
-.wall { display: flex; flex-direction: column-reverse; border-bottom: 5px solid var(--ink); }
-.course { --w: calc(100% / (var(--cols) + .5)); display: flex; height: var(--h); margin-top: -2px; }
-.course:nth-child(even)::before { content: ""; flex: 0 0 calc(var(--w) / 2); }
-.course i { position: relative; flex: 0 0 var(--w); margin-right: -2px; border: 2px solid #c4c4c4; }
-.course i + i, .course:nth-child(even) i:first-of-type { margin-left: 0; }
-.course i { box-sizing: content-box; flex-basis: calc(var(--w) - 2px); }
-.course i.laid { z-index: 1; background: var(--brick); border-color: var(--ink); }
-.course i.drop { z-index: 2; animation: drop .28s cubic-bezier(.5, 0, .9, .6); }
+.build { display: block; width: 100%; max-height: 250px; border-bottom: 5px solid var(--ink); overflow: visible; }
+.build.tower { max-height: none; }
+.build path, .build circle { stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.build.fine path { stroke-width: 1.25; }
+.build .ghost { fill: none; stroke: #cfcfcf; stroke-width: 1.25; }
+.build.fine .ghost { stroke: #dedede; stroke-width: .75; }
+.build .plan, .build .opening path { fill: none; stroke-width: 2.5; stroke-dasharray: 7 5; }
+.build .wall { fill: var(--brick); }
+.build .roof { fill: var(--roof); }
+.build .opening path { fill: var(--paper); }
+.build .opening.built path { stroke-dasharray: none; }
+.build .window.built path { fill: var(--page); }
+.build .window.lit path { fill: #fff06b; }
+.build .door.built path { fill: var(--roof); }
+.build .door circle { fill: var(--ink); }
+.build .flag path { fill: var(--roof); stroke-width: 2.5; }
+.build .cloud { fill: var(--paper); stroke-width: 3; stroke-linejoin: miter; }
+.build .drop { animation: drop .28s cubic-bezier(.5, 0, .9, .6); }
 @keyframes drop { from { transform: translateY(-90px); } }
 
 .stats { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
@@ -123,7 +133,7 @@ button:disabled { cursor: not-allowed; }
 .day.missed { background: var(--hatch); text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 4px #fff; }
 .day.is-today { box-shadow: inset 0 0 0 2px var(--ink); }
 .day:disabled { border-color: transparent; color: #6b6b6b; font-weight: 500; }
-.hint { margin-top: 10px; font-size: .875rem; }
+.hint { margin-top: 10px; font-size: .875rem; font-weight: 500; }
 
 .empty { grid-column: 1 / -1; display: grid; gap: 14px; justify-items: start; max-width: 520px; padding: 28px 22px; background: var(--paper); border: var(--line); box-shadow: 7px 7px 0 var(--ink); }
 .empty h2 { font-size: 1.75rem; font-weight: 900; line-height: 1.1; letter-spacing: -.02em; }
@@ -152,4 +162,4 @@ form h2 { font-size: 1.75rem; font-weight: 900; line-height: 1.1; letter-spacing
 .toast { position: fixed; z-index: 5; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 14px; max-width: 520px; margin: auto; padding: 12px 14px; background: var(--yellow); border: var(--line); box-shadow: 5px 5px 0 var(--ink); font-weight: 700; }
 .toast span { min-width: 0; overflow-wrap: anywhere; }
 
-@media (prefers-reduced-motion: reduce) { .course i.drop { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .build .drop { animation: none; } }

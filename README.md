@@ -1,6 +1,6 @@
 # Daybrick
 
-A daily tracker. Pick something to track, open ended or with a number of completed days to reach, and mark each day done or missed. Every completed day lays a brick.
+A daily tracker. Pick something to track, open ended or with a number of completed days to reach, and mark each day done or missed. Every completed day lays a brick: goals build a house, open-ended trackers build a tower.
 
 Plain HTML, CSS and JavaScript with no build step and no database.
 
@@ -18,6 +18,7 @@ Push to `main`, then in the repo go to **Settings > Pages**, choose **Deploy fro
 ## How it works
 
 - `logic.js` has the date, streak and validation functions, with tests in `test/`.
+- `build.js` works out the bricks. Any goal from 1 to 1,000 gets a house with exactly that many.
 - `app.js` handles rendering and saving.
 - `sw.js` makes it work offline. Add new files to its `FILES` list.
 - Data is saved in `localStorage` under `daybrick:data`, in one browser on one device. Use **Export backup** to move or keep it.

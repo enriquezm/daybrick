@@ -2,6 +2,7 @@ import {
   VERSION, COLORS, toKey, addDays, doneCount, isFinished, streak,
   setEntry, nextStatus, monthCells, parseData,
 } from "./logic.js";
+import { planHouse, towerBrick, TOWER } from "./build.js";
 
 // Every GitHub Pages project under one account shares localStorage, so the key is prefixed.
 const KEY = "daybrick:data";
@@ -75,27 +76,96 @@ function mark(t, day, status) {
   update(t.id, (x) => setEntry(x, day, status));
 }
 
-// Bricks are laid bottom-up in a running bond.
-function wall(t) {
-  const done = doneCount(t);
-  const total = Math.min(t.targetDays === null ? done + 1 : Math.max(t.targetDays, done), 1020);
-  const [cols, height] =
-    total <= 40 ? [8, 24] : total <= 120 ? [12, 17] : total <= 400 ? [20, 11] : [30, 7];
-  const label = t.targetDays === null
-    ? `${plural(done, "brick")} laid`
-    : `${done} of ${t.targetDays} bricks laid`;
-  const node = el("div", { class: "wall", role: "img", "aria-label": label });
-  node.style.setProperty("--cols", cols);
-  node.style.setProperty("--h", `${height}px`);
-  for (let i = 0; i < total; i += cols) {
-    const course = el("div", { class: "course" });
-    for (let j = i; j < Math.min(i + cols, total); j++) {
-      const dropped = t.id === laidId && j === done - 1;
-      course.append(el("i", { class: `${j < done ? "laid" : ""}${dropped ? " drop" : ""}` }));
-    }
-    node.append(course);
-  }
+function svg(tag, props = {}, ...children) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(props)) if (v != null) node.setAttribute(k, v);
+  node.append(...children.filter(Boolean));
   return node;
+}
+
+const shape = (points) => `M${points.map((p) => p.map((v) => +v.toFixed(2)).join(" ")).join("L")}Z`;
+const box = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+const path = (cls, shapes) =>
+  shapes.length ? svg("path", { class: cls, d: shapes.map(shape).join("") }) : null;
+
+// Goals build a house of exactly that many bricks.
+function house(t, done) {
+  const plan = planHouse(t.targetDays);
+  const laid = Math.min(done, t.targetDays);
+  const finished = laid === t.targetDays;
+  const dropping = t.id === laidId && done === laid ? laid - 1 : -1;
+  const pick = (test) => plan.bricks.filter((b, i) => test(b, i)).map((b) => b.points);
+  const { x, y, w, h } = plan.box;
+
+  return svg("svg", {
+    viewBox: `${x} ${y} ${w} ${h}`, role: "img",
+    class: `build${t.targetDays > 300 ? " fine" : ""}`,
+    "aria-label": finished ? `Finished house, ${plural(laid, "brick")}`
+      : `House in progress, ${laid} of ${t.targetDays} bricks laid`,
+  },
+  path("ghost", pick((_, i) => i >= laid)),
+  plan.chimney && svg("path", { // left open where it meets the roof
+    class: finished ? "roof" : "plan", d: shape(plan.chimney).slice(0, -1),
+  }),
+  path("wall", pick((b, i) => i < laid && i !== dropping && !b.roof)),
+  path("roof", pick((b, i) => i < laid && i !== dropping && b.roof)),
+  finished ? null : path("plan", [plan.outline]),
+  ...plan.openings.map((o) => {
+    const built = laid >= o.at;
+    const cx = (o.l + o.r) / 2;
+    const cy = (o.top + o.bottom) / 2;
+    return svg("g", { class: `opening ${o.kind}${built ? " built" : ""}${finished ? " lit" : ""}` },
+      svg("path", { d: shape(box(o.l, o.top, o.r - o.l, o.bottom - o.top)) }),
+      !built ? null : o.kind === "window"
+        ? svg("path", { d: `M${cx} ${o.top}V${o.bottom}M${o.l} ${cy}H${o.r}` })
+        : svg("circle", { cx: o.r - 7, cy, r: 2.5 }));
+  }),
+  dropping >= 0 ? path(`${plan.bricks[dropping].roof ? "roof" : "wall"} drop`, [plan.bricks[dropping].points]) : null);
+}
+
+// Open-ended trackers build a tower. Once it outgrows the card, its base sits below the clouds.
+function tower(t, done) {
+  const { width, course: h, visible } = TOWER;
+  const next = towerBrick(done);
+  const base = Math.max(0, next.course + 1 - visible);
+  const rows = next.course + 1 - base;
+  const at = (i) => {
+    const b = towerBrick(i);
+    return b.course < base ? null : box(b.x, -(b.course - base + 1) * h, b.w, h);
+  };
+  const dropping = t.id === laidId ? done - 1 : -1;
+  const laid = [];
+  for (let i = done - 1; i >= 0; i--) {
+    const b = at(i);
+    if (!b) break;
+    if (i !== dropping) laid.push(b);
+  }
+  const last = done ? at(done - 1) : null;
+  const pole = last && (last[0][0] + last[1][0]) / 2;
+  const top = last && last[0][1];
+  const height = rows * h + 38;
+
+  return svg("svg", {
+    viewBox: `-60 ${-height} ${width + 120} ${height}`, role: "img", class: "build tower",
+    style: `height:${height + 5}px`, preserveAspectRatio: "xMidYMax",
+    "aria-label": done ? `Tower, ${plural(done, "brick")} and ${plural(towerBrick(done - 1).course + 1, "row")} high`
+      : "Tower, no bricks yet",
+  },
+  path("ghost", [at(done)]),
+  path("wall", laid),
+  last && svg("g", { class: "flag" },
+    svg("path", { d: `M${pole} ${top}v-32` }),
+    svg("path", { d: `M${pole} ${top - 32}h24l-7 8l7 8h-24Z` })),
+  dropping >= 0 ? path("wall drop", [last]) : null,
+  base ? svg("path", {
+    class: "cloud",
+    d: "M-40 0a14 14 0 0 1 4 -27a22 22 0 0 1 40 -8a26 26 0 0 1 48 -4a24 24 0 0 1 44 2a27 27 0 0 1 50 2a20 20 0 0 1 36 8a14 14 0 0 1 10 27Z",
+  }) : null);
+}
+
+function build(t) {
+  const done = doneCount(t);
+  return t.targetDays === null ? tower(t, done) : house(t, done);
 }
 
 function calendar(t) {
@@ -171,16 +241,16 @@ function card(t) {
         "aria-label": `Edit ${t.name}`, onclick: () => openForm(t),
       }, "Edit")),
     el("div", { class: "card-body" },
-      wall(t),
+      build(t),
       el("p", { class: "stats" },
         el("strong", {}, t.targetDays === null ? plural(done, "day") : `${done} of ${t.targetDays} days`),
         el("span", {}, run > 1 ? `${run} in a row` : "")),
       finished ? el("div", { class: "message" },
-        el("p", {}, "Wall finished. You reached your goal."),
+        el("p", {}, "House finished. You reached your goal."),
         el("button", {
           type: "button", class: "btn", "data-focus": `${t.id}:keep`,
           onclick: () => update(t.id, (x) => ({ ...x, targetDays: null })),
-        }, "Keep going, open ended")) : null,
+        }, "Keep going with a tower")) : null,
       action,
       el("button", {
         type: "button", class: "link", "aria-expanded": String(isOpen), "data-focus": `${t.id}:cal`,
@@ -206,7 +276,7 @@ function render() {
   $("list").replaceChildren(...(trackers.length ? trackers.map(card) : [
     el("div", { class: "empty" },
       el("h2", {}, "Lay your first brick"),
-      el("p", {}, "Pick something to do daily. Each day you complete it adds a brick to its wall."),
+      el("p", {}, "Pick something to do daily. Each day you complete it lays a brick. Set a goal to build a house, or leave it open ended and build a tower."),
       el("button", { type: "button", class: "btn btn-ink", onclick: () => openForm() }, "New tracker")),
   ]));
   $("export").disabled = !trackers.length;
@@ -226,6 +296,9 @@ function syncGoal() {
   const goal = form.elements.mode.value === "goal";
   $("goal-field").hidden = !goal;
   form.elements.target.disabled = !goal; // disabled inputs skip validation
+  $("mode-hint").textContent = goal
+    ? "Builds a house, one brick for each completed day."
+    : "Builds a tower that keeps getting taller.";
 }
 
 function openForm(t) {
