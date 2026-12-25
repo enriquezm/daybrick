@@ -44,6 +44,24 @@ export function setEntry(t, day, status) {
   return { ...t, entries };
 }
 
+// The house a tracker has finished, or null. The id comes from what was built and
+// when, so the same house can't be added to the street twice.
+export function finishedHouse(t) {
+  if (!isFinished(t)) return null;
+  const days = Object.keys(t.entries).filter((d) => t.entries[d] === "done").sort();
+  const finishedOn = days[t.targetDays - 1];
+  return {
+    id: `${t.id}:${t.targetDays}:${finishedOn}`,
+    name: t.name, color: t.color, days: t.targetDays, finishedOn,
+  };
+}
+
+// Moves finished houses into the saved street, so they outlive their trackers.
+export function keepHouses(street, trackers) {
+  const known = new Set(street.map((h) => h.id));
+  return [...street, ...trackers.map(finishedHouse).filter((h) => h && !known.has(h.id))];
+}
+
 // Clears every marked day and begins again. If today already finished the goal,
 // the new round starts tomorrow so one day can't count twice.
 export function startOver(t, today) {
@@ -94,5 +112,23 @@ export function parseData(json) {
       ),
     };
   });
-  return { version: VERSION, trackers };
+  // Backups made before the street existed don't have one.
+  if (data.street !== undefined && !Array.isArray(data.street)) throw new Error("Damaged street");
+  const ids = new Set();
+  const street = (data.street ?? []).map((h) => {
+    const ok =
+      h && typeof h.id === "string" && !ids.has(h.id) &&
+      typeof h.name === "string" && h.name.trim() && isDateKey(h.finishedOn) &&
+      Number.isInteger(h.days) && h.days >= 1 && h.days <= MAX_TARGET;
+    if (!ok) throw new Error("Damaged house in backup");
+    ids.add(h.id);
+    return {
+      id: h.id,
+      name: h.name.trim().slice(0, 60),
+      color: COLORS.includes(h.color) ? h.color : COLORS[0],
+      days: h.days,
+      finishedOn: h.finishedOn,
+    };
+  });
+  return { version: VERSION, trackers, street };
 }

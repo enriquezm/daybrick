@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addDays, toKey, streak, isFinished, setEntry, startOver, monthCells, parseData, isDateKey } from "../logic.js";
+import { addDays, toKey, streak, isFinished, setEntry, startOver, finishedHouse, keepHouses, monthCells, parseData, isDateKey } from "../logic.js";
 
 const make = (entries = {}, targetDays = null) =>
   ({ id: "a", name: "Read", color: "red", startDate: "2026-01-01", targetDays, entries });
@@ -34,6 +34,16 @@ test("starting over clears days but never counts today twice", () => {
   assert.equal(startOver({ ...t, targetDays: 9 }, "2026-01-02").startDate, "2026-01-02");
 });
 
+test("finished houses join the street once", () => {
+  const t = make({ "2026-01-05": "done", "2026-01-01": "done", "2026-01-02": "missed", "2026-01-03": "done" }, 2);
+  assert.equal(finishedHouse(t).finishedOn, "2026-01-03");
+  assert.equal(finishedHouse({ ...t, targetDays: 9 }), null);
+  assert.equal(finishedHouse({ ...t, targetDays: null }), null);
+  const street = keepHouses([], [t]);
+  assert.equal(street.length, 1);
+  assert.equal(keepHouses(street, [t]).length, 1);
+});
+
 test("month grid starts on the right weekday", () => {
   const cells = monthCells(2026, 11); // Dec 1, 2026 is a Tuesday
   assert.equal(cells.indexOf("2026-12-01"), 2);
@@ -41,8 +51,11 @@ test("month grid starts on the right weekday", () => {
 });
 
 test("backups round-trip and bad files are rejected", () => {
-  const data = { version: 1, trackers: [make({ "2026-01-01": "done" }, 30)] };
+  const data = { version: 1, trackers: [make({ "2026-01-01": "done" }, 30)],
+    street: [{ id: "x", name: "Run", color: "blue", days: 7, finishedOn: "2026-01-07" }] };
   assert.deepEqual(parseData(JSON.stringify(data)), data);
+  assert.deepEqual(parseData('{"version":1,"trackers":[]}').street, []);
+  assert.throws(() => parseData('{"version":1,"trackers":[],"street":[{"name":"x"}]}'));
   assert.throws(() => parseData("{}"));
   assert.throws(() => parseData('{"version":1,"trackers":[{"name":"x"}]}'));
   assert.throws(() => parseData('{"version":1,"trackers":[null]}'));

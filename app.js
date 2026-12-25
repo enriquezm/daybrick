@@ -1,6 +1,6 @@
 import {
   VERSION, COLORS, toKey, addDays, doneCount, isFinished, streak,
-  setEntry, startOver, nextStatus, monthCells, parseData,
+  setEntry, startOver, finishedHouse, keepHouses, nextStatus, monthCells, parseData,
 } from "./logic.js";
 import { planHouse, towerBrick, TOWER } from "./build.js";
 
@@ -9,6 +9,7 @@ const KEY = "daybrick:data";
 const $ = (id) => document.getElementById(id);
 
 let trackers = [];
+let street = []; // finished houses whose trackers have moved on
 let today = toKey(new Date());
 let editingId = null;
 let previous = null; // state to return to on Undo
@@ -21,9 +22,10 @@ const openMonths = new Map(); // tracker id -> [year, month] while its calendar 
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    trackers = raw ? parseData(raw).trackers : [];
+    ({ trackers, street } = raw ? parseData(raw) : { trackers: [], street: [] });
   } catch {
     trackers = [];
+    street = [];
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) localStorage.setItem(`${KEY}:unreadable`, raw); // never overwrite the only copy
@@ -32,10 +34,11 @@ function load() {
   }
 }
 
-function save(next) {
+function save(next, nextStreet = street) {
   trackers = next;
+  street = nextStreet;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, trackers }));
+    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, trackers, street }));
     notice("");
   } catch {
     notice("This browser is blocking storage, so changes will be lost when you close the page. Export a backup to keep them.");
@@ -171,6 +174,29 @@ function build(t) {
   return t.targetDays === null ? tower(t, done) : house(t, done);
 }
 
+const drawFinished = (h) => house({ id: "street", targetDays: h.days }, h.days);
+
+// Includes houses still on their tracker's card, newest first.
+const allHouses = () =>
+  keepHouses(street, trackers).sort((a, b) => b.finishedOn.localeCompare(a.finishedOn));
+
+let drawnStreet = "";
+function renderStreet() {
+  const houses = allHouses();
+  const now = JSON.stringify(houses);
+  if (now === drawnStreet) return; // leave its scroll position alone
+  drawnStreet = now;
+  $("street").hidden = !houses.length;
+  $("street-count").textContent = `${plural(houses.length, "house")} finished`;
+  $("houses").replaceChildren(...houses.map((h) => el("li", { "data-color": h.color },
+    el("button", {
+      type: "button", "data-focus": `house:${h.id}`, onclick: () => openHouse(h),
+      "aria-label": `${h.name}, ${plural(h.days, "day")}`,
+    },
+    el("span", { class: "plot" }, drawFinished(h)),
+    el("span", { class: "plate" }, el("b", {}, h.name), plural(h.days, "day"))))));
+}
+
 function calendar(t) {
   const [y, m] = openMonths.get(t.id);
   const shift = (n) => () => {
@@ -286,7 +312,8 @@ function render() {
       el("p", {}, "Pick something to do daily. Each day you complete it lays a brick. Set a goal to build a house, or leave it open ended and build a tower."),
       el("button", { type: "button", class: "btn btn-ink", onclick: () => openForm() }, "New tracker")),
   ]));
-  $("export").disabled = !trackers.length;
+  renderStreet();
+  $("export").disabled = !trackers.length && !street.length;
   $("delete-all").disabled = !trackers.length;
   laidId = null;
   if (focused) document.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
@@ -345,7 +372,10 @@ form.addEventListener("submit", (e) => {
     targetDays: f.mode.value === "goal" ? Number(f.target.value) : null,
   };
   if (editingId) {
-    update(editingId, (t) => ({ ...t, ...fields }));
+    // Switching a finished goal to open ended leaves its house on the street.
+    const kept = fields.targetDays === null
+      ? keepHouses(street, trackers.filter((t) => t.id === editingId)) : street;
+    save(trackers.map((t) => (t.id === editingId ? { ...t, ...fields } : t)), kept);
   } else {
     const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     save([...trackers, { id, ...fields, entries: {} }]);
@@ -360,13 +390,13 @@ $("delete").addEventListener("click", () => {
   const done = doneCount(t);
   confirmAction({
     title: `Delete ${t.name}?`,
-    text: done
-      ? `This removes the tracker and its ${plural(done, "completed day")}.`
+    text: finishedHouse(t) ? "This removes the tracker. Its finished house stays on your street."
+      : done ? `This removes the tracker and its ${plural(done, "completed day")}.`
       : "This removes the tracker.",
     button: "Delete tracker",
     onYes: () => {
       $("dialog").close();
-      withUndo(trackers.filter((x) => x.id !== t.id), `Deleted ${t.name}`);
+      withUndo(trackers.filter((x) => x.id !== t.id), `Deleted ${t.name}`, keepHouses(street, [t]));
     },
   });
 });
@@ -399,16 +429,22 @@ function restart(id) {
   if (!t) return;
   const fresh = startOver(t, today);
   withUndo(trackers.map((x) => (x.id === id ? fresh : x)),
-    fresh.startDate === today ? `Started over: ${t.name}` : `${t.name} starts over tomorrow`);
+    fresh.startDate === today ? `Started over: ${t.name}` : `${t.name} starts over tomorrow`,
+    keepHouses(street, [t]));
 }
 
-const keepGoing = (id) => update(id, (t) => ({ ...t, targetDays: null }));
+function keepGoing(id) {
+  save(trackers.map((t) => (t.id === id ? { ...t, targetDays: null } : t)),
+    keepHouses(street, trackers.filter((t) => t.id === id)));
+}
 
 function confirmRestart(t, after = () => {}) {
-  const tomorrow = startOver(t, today).startDate > today;
+  const when = startOver(t, today).startDate > today ? "tomorrow" : "today";
   confirmAction({
     title: `Start ${t.name} over?`,
-    text: `This clears every day you've marked and starts again ${tomorrow ? "tomorrow" : "today"} with an empty lot.`,
+    text: finishedHouse(t)
+      ? `The finished house stays on your street. Your marked days are cleared and a new house starts ${when}.`
+      : `This clears every day you've marked and starts again ${when} from the first brick.`,
     button: "Start over",
     onYes: () => { after(); restart(t.id); },
   });
@@ -419,6 +455,38 @@ $("restart").addEventListener("click", () => {
   if (t) confirmRestart(t, () => $("dialog").close());
 });
 
+/* ---------- the street ---------- */
+
+let viewing = null;
+
+function openHouse(h) {
+  viewing = h;
+  $("house-title").textContent = h.name;
+  $("house-view").dataset.color = h.color;
+  $("house-view").replaceChildren(drawFinished(h));
+  const date = asDate(h.finishedOn).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  const saved = street.some((x) => x.id === h.id);
+  $("house-text").textContent = `${plural(h.days, "day")}, finished ${date}.`;
+  // Until its tracker moves on, the house belongs to the card.
+  $("house-remove").hidden = !saved;
+  $("house").showModal();
+}
+
+$("house-remove").addEventListener("click", () => {
+  const h = viewing;
+  confirmAction({
+    title: `Remove ${h.name}?`,
+    text: "This takes the house off your street. Your trackers aren't affected.",
+    button: "Remove house",
+    onYes: () => {
+      $("house").close();
+      withUndo(trackers, `Removed ${h.name} from your street`, street.filter((x) => x.id !== h.id));
+    },
+  });
+});
+
+/* ---------- finishing a goal ---------- */
+
 let finishedId = null;
 
 function askWhatsNext(id) {
@@ -427,7 +495,7 @@ function askWhatsNext(id) {
   finishedId = id;
   const tomorrow = startOver(t, today).startDate > today;
   $("finished-text").textContent =
-    `${t.name}: ${plural(t.targetDays, "day")} done. Want to start over? That clears this house and begins a new one ${tomorrow ? "tomorrow" : "today"}.`;
+    `${t.name}: ${plural(t.targetDays, "day")} done. The house is on your street now. Want to start over and build a new one ${tomorrow ? "tomorrow" : "today"}?`;
   $("finished").showModal();
 }
 
@@ -438,17 +506,17 @@ $("delete-all").addEventListener("click", () => {
   const n = trackers.length;
   confirmAction({
     title: n === 1 ? "Delete your only tracker?" : `Delete all ${n} trackers?`,
-    text: "This removes every tracker and all the days you've marked. Export a backup first if you might want them later.",
+    text: `This removes every tracker and all the days you've marked. ${allHouses().length ? "Finished houses stay on your street. " : ""}Export a backup first if you might want them later.`,
     button: n === 1 ? "Delete tracker" : "Delete all trackers",
-    onYes: () => withUndo([], `Deleted ${plural(n, "tracker")}`),
+    onYes: () => withUndo([], `Deleted ${plural(n, "tracker")}`, keepHouses(street, trackers)),
   });
 });
 
 /* ---------- undo, backup ---------- */
 
-function withUndo(next, message) {
-  previous = trackers;
-  save(next);
+function withUndo(next, message, nextStreet = street) {
+  previous = { trackers, street };
+  save(next, nextStreet);
   toast(message, true);
 }
 
@@ -462,12 +530,12 @@ function toast(message, undoable = false) {
 
 $("undo").addEventListener("click", () => {
   $("toast").hidden = true;
-  if (previous) save(previous);
+  if (previous) save(previous.trackers, previous.street);
   previous = null;
 });
 
 $("export").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify({ version: VERSION, trackers }, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ version: VERSION, trackers, street }, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   el("a", { href: url, download: `daybrick-${today}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -480,7 +548,7 @@ $("file").addEventListener("change", async (e) => {
   if (!file) return;
   try {
     const data = parseData(await file.text());
-    withUndo(data.trackers, `Imported ${plural(data.trackers.length, "tracker")}, replacing what was here`);
+    withUndo(data.trackers, `Imported ${plural(data.trackers.length, "tracker")}, replacing what was here`, data.street);
   } catch {
     toast("That file isn't a Daybrick backup. Nothing was changed.");
   }

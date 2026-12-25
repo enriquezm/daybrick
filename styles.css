@@ -140,6 +140,27 @@ button:disabled { cursor: not-allowed; }
 .empty { grid-column: 1 / -1; display: grid; gap: 14px; justify-items: start; max-width: 520px; padding: 28px 22px; background: var(--paper); border: var(--line); box-shadow: 7px 7px 0 var(--ink); }
 .empty h2 { font-size: 1.75rem; font-weight: 900; line-height: 1.1; letter-spacing: -.02em; }
 
+/* One road runs under every house, however many there are. */
+.street { --plot: 164px; --road: 26px; margin-top: 56px; background: var(--paper); border: var(--line); box-shadow: 7px 7px 0 var(--ink); }
+.street-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 14px 14px 0; }
+.street-head h2 { font-size: 1.75rem; font-weight: 900; line-height: 1.1; letter-spacing: -.02em; }
+.street-head p { font-weight: 600; }
+.street-view { overflow-x: auto; }
+.street ul {
+  display: flex; width: max-content; min-width: 100%; margin: 0; padding: 0 6px; list-style: none;
+  background:
+    repeating-linear-gradient(90deg, var(--paper) 0 18px, transparent 18px 34px) 0 calc(var(--plot) + var(--road) / 2 - 1.5px) / 100% 3px no-repeat,
+    linear-gradient(var(--ink) 0 0) 0 var(--plot) / 100% var(--road) no-repeat;
+}
+.street button { display: block; width: 158px; padding: 0 4px 12px; background: none; border: 0; text-align: center; }
+.street button:focus-visible { outline-offset: -4px; }
+.plot { display: flex; align-items: flex-end; height: var(--plot); }
+.plot .build { border: 0; }
+.plot .build path { stroke-width: 1.25; }
+.plot .build.fine path { stroke-width: .6; }
+.plate { display: block; margin-top: calc(var(--road) + 10px); font-size: .875rem; line-height: 1.3; }
+.plate b { display: block; overflow: hidden; font-size: 1rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+
 .foot { display: grid; gap: 14px; margin-top: 56px; padding-top: 20px; border-top: var(--line); }
 .foot p { max-width: 60ch; }
 

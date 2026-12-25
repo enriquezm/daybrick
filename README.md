@@ -19,6 +19,7 @@ Push to `main`, then in the repo go to **Settings > Pages**, choose **Deploy fro
 
 - `logic.js` has the date, streak and validation functions, with tests in `test/`.
 - `build.js` works out the bricks. Any goal from 1 to 1,000 gets a house with exactly that many.
+- Finished houses are kept in `street`, separate from `trackers`, so they stay after a tracker starts over or is deleted.
 - `app.js` handles rendering and saving.
 - `sw.js` makes it work offline. Add new files to its `FILES` list.
 - Data is saved in `localStorage` under `daybrick:data`, in one browser on one device. Use **Export backup** to move or keep it.

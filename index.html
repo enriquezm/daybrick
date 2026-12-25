@@ -25,6 +25,13 @@
     </div>
     <p class="notice" id="notice" role="alert" hidden></p>
     <div id="list" class="list"></div>
+    <section class="street" id="street" aria-labelledby="street-title" hidden>
+      <div class="street-head">
+        <h2 id="street-title">Your street</h2>
+        <p id="street-count"></p>
+      </div>
+      <div class="street-view"><ul id="houses"></ul></div>
+    </section>
   </main>
 
   <footer class="foot">
@@ -77,6 +84,18 @@
       <div class="row">
         <button class="btn" type="submit" autofocus>Cancel</button>
         <button class="btn btn-delete" type="button" id="confirm-yes"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="house" aria-labelledby="house-title" aria-describedby="house-text">
+    <form method="dialog">
+      <h2 id="house-title"></h2>
+      <div id="house-view"></div>
+      <p id="house-text"></p>
+      <div class="row">
+        <button class="btn" type="submit" autofocus>Close</button>
+        <button class="btn btn-delete" type="button" id="house-remove">Remove from street</button>
       </div>
     </form>
   </dialog>
